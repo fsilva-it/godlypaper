@@ -1,0 +1,12 @@
+name: Feature request
+description: An idea for GodlyPaper
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what problem does it solve?
+    validations: { required: true }
+  - type: markdown
+    attributes:
+      value: "Check ROADMAP.md first — shaders, audio-reactive, playlists and CLI are already planned."

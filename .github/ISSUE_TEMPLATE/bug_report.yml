@@ -1,0 +1,39 @@
+name: Bug report
+description: Something broken in GodlyPaper
+labels: [bug]
+body:
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "e.g. 26.6.2 (Tahoe)"
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model
+      placeholder: "e.g. MacBook Pro 13\" M2"
+    validations: { required: true }
+  - type: input
+    id: displays
+    attributes:
+      label: Display setup
+      placeholder: "e.g. built-in only / built-in + 4K external"
+    validations: { required: true }
+  - type: dropdown
+    id: type
+    attributes:
+      label: Wallpaper type involved
+      options: [video, web, gallery, none/other]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: console
+    attributes:
+      label: Console excerpt
+      description: "Console.app → search 'GodlyPaper', or run the binary from Terminal and paste output"
+      render: text

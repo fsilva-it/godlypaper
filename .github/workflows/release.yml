@@ -1,0 +1,131 @@
+name: Release
+
+# Tag vX.Y.Z → build, sign, notarize, staple, DMG, appcast, GitHub Release,
+# Homebrew tap bump. Secrets live in the `release` environment (required
+# reviewer recommended):
+#   MACOS_CERT_P12 / MACOS_CERT_PASSWORD   Developer ID Application (base64 p12)
+#   ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8   notarytool API key
+#   SPARKLE_PRIVATE_ED_KEY                 EdDSA private key (BACK IT UP OFFLINE)
+#   SPARKLE_PUBLIC_ED_KEY                  matching public key (variable-safe)
+#   TAP_PUSH_TOKEN                         fine-grained PAT for the homebrew tap repo
+# Without signing secrets the workflow still produces an UNSIGNED draft build.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Derive version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Import signing certificate
+        env:
+          CERT: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          # Gate inside the script — context-availability rules for step-level
+          # `if` + same-step env are too subtle to bet a release on.
+          if [ -z "$CERT" ]; then
+            echo "no signing certificate — unsigned draft build"
+            echo "CODESIGN_ID=" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"
+          security create-keychain -p ci "$KEYCHAIN"
+          security set-keychain-settings -lut 900 "$KEYCHAIN"
+          security unlock-keychain -p ci "$KEYCHAIN"
+          echo "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" \
+            -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          echo "CODESIGN_ID=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build, test, package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          Scripts/test.sh
+          UNIVERSAL=1 Scripts/build_app.sh release
+          Scripts/make_dmg.sh "$VERSION"
+
+      - name: Notarize
+        if: ${{ env.CODESIGN_ID != '' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          echo "${{ secrets.ASC_KEY_P8 }}" > "$RUNNER_TEMP/AuthKey.p8"
+          ASC_KEY_P8_PATH="$RUNNER_TEMP/AuthKey.p8" \
+            Scripts/notarize.sh "build/GodlyPaper-$VERSION.dmg"
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/GodlyPaper-${{ steps.version.outputs.version }}.dmg
+            build/GodlyPaper-${{ steps.version.outputs.version }}.dmg.sha256
+          generate_release_notes: true
+          draft: ${{ env.CODESIGN_ID == '' }}
+
+      # After the Release: the appcast must never advertise a download URL
+      # before the DMG asset exists.
+      - name: Sign update + appcast
+        if: ${{ env.CODESIGN_ID != '' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "${{ secrets.SPARKLE_PRIVATE_ED_KEY }}" > "$RUNNER_TEMP/sparkle_ed"
+          GENERATE_APPCAST="$(find .build -path "*artifacts*" -name generate_appcast -type f | head -1)"
+          mkdir -p appcast-stage
+          cp "build/GodlyPaper-$VERSION.dmg" appcast-stage/
+          [ -f "CHANGELOG.md" ] && cp CHANGELOG.md "appcast-stage/GodlyPaper-$VERSION.md" || true
+          "$GENERATE_APPCAST" --ed-key-file "$RUNNER_TEMP/sparkle_ed" \
+            --link "https://github.com/${GITHUB_REPOSITORY}" \
+            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/v$VERSION/" \
+            -o appcast.xml appcast-stage
+          git fetch origin gh-pages || true
+          if git rev-parse -q --verify origin/gh-pages >/dev/null; then
+            git worktree add pages origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages pages
+          fi
+          cp appcast.xml pages/
+          git -C pages add appcast.xml
+          git -C pages -c user.name="release-bot" -c user.email="bot@godlypaper" \
+            commit -m "appcast for v$VERSION" || true
+          git -C pages push origin HEAD:gh-pages
+
+      - name: Bump Homebrew tap
+        if: ${{ env.CODESIGN_ID != '' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAP_PUSH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+        run: |
+          [ -z "$TAP_PUSH_TOKEN" ] && { echo "no tap token — skipping"; exit 0; }
+          SHA="$(cut -d' ' -f1 "build/GodlyPaper-$VERSION.dmg.sha256")"
+          git clone "https://x-access-token:${TAP_PUSH_TOKEN}@github.com/${TAP_REPO:-fsilva-it/homebrew-godlypaper}" tap
+          mkdir -p tap/Casks
+          sed -e "s/{{VERSION}}/$VERSION/g" -e "s/{{SHA256}}/$SHA/g" \
+            -e "s|{{REPO}}|${GITHUB_REPOSITORY}|g" \
+            packaging/godlypaper.rb.template > tap/Casks/godlypaper.rb
+          cd tap
+          git add Casks/godlypaper.rb
+          git -c user.name="release-bot" -c user.email="bot@godlypaper" \
+            commit -m "godlypaper $VERSION"
+          git push

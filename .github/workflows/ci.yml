@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-14 pins the oldest supported build environment (with the
+        # newest Xcode its image ships — the default 15.4 cannot parse a
+        # swift-tools-version 6.0 manifest); macos-15 is the current release
+        # toolchain. Runtime coverage of old macOS comes from pre-release
+        # beta testers (dev machine runs macOS 26).
+        os: [macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      DEVELOPER_DIR: ${{ matrix.os == 'macos-14' && '/Applications/Xcode_16.2.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: Scripts/test.sh
+      - name: Build app bundle
+        run: Scripts/build_app.sh debug
