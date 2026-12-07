@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-02T03:25:01.846197+00:00",
+  "removed": [],
+  "entries": [
+    {
+      "slug": "aurora-drift",
+      "version": "1.0.0",
+      "type": "video",
+      "title": "Aurora Drift",
+      "author": "GodlyPaper",
+      "license": "CC0-1.0",
+      "preview": "http://localhost:8787/previews/aurora-drift.jpg",
+      "package": {
+        "url": "http://localhost:8787/packages/aurora-drift.godlypaper",
+        "sha256": "ea363636f42810835c477c4bcd380894b26e3a30eb58771987db9b744f908e67",
+        "size": 3076977
+      },
+      "tags": [
+        "abstract",
+        "gradient",
+        "calm"
+      ],
+      "contentRating": "everyone",
+      "minAppVersion": null
+    },
+    {
+      "slug": "mandelbrot-zoom",
+      "version": "1.0.0",
+      "type": "video",
+      "title": "Mandelbrot Zoom",
+      "author": "GodlyPaper",
+      "license": "CC0-1.0",
+      "preview": "http://localhost:8787/previews/mandelbrot-zoom.jpg",
+      "package": {
+        "url": "http://localhost:8787/packages/mandelbrot-zoom.godlypaper",
+        "sha256": "a74034442c5d2c4aa8023b27aced2ee5f6b3ddb1ae5d31a805e7285c2df78d68",
+        "size": 30282412
+      },
+      "tags": [
+        "fractal",
+        "math",
+        "hypnotic"
+      ],
+      "contentRating": "everyone",
+      "minAppVersion": null
+    },
+    {
+      "slug": "neon-waves",
+      "version": "1.0.0",
+      "type": "web",
+      "title": "Neon Waves",
+      "author": "GodlyPaper",
+      "license": "CC0-1.0",
+      "preview": "http://localhost:8787/previews/neon-waves.jpg",
+      "package": {
+        "url": "http://localhost:8787/packages/neon-waves.godlypaper",
+        "sha256": "7f440160736dd319f548d8cdb0569ce9072dceb1db263d7f8e0de010cac6e519",
+        "size": 32552
+      },
+      "tags": [
+        "neon",
+        "waves",
+        "minimal"
+      ],
+      "contentRating": "everyone",
+      "minAppVersion": null
+    },
+    {
+      "slug": "starfield",
+      "version": "1.0.0",
+      "type": "web",
+      "title": "Starfield",
+      "author": "GodlyPaper",
+      "license": "CC0-1.0",
+      "preview": "http://localhost:8787/previews/starfield.jpg",
+      "package": {
+        "url": "http://localhost:8787/packages/starfield.godlypaper",
+        "sha256": "351e4fa9e0a747a8f084f8947e49932648b4587ba065488bce0e35e93510a3e3",
+        "size": 11540
+      },
+      "tags": [
+        "space",
+        "stars",
+        "interactive"
+      ],
+      "contentRating": "everyone",
+      "minAppVersion": null
+    }
+  ]
+}

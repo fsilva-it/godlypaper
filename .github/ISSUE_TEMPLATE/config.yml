@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Submit a wallpaper
+    url: https://github.com/fsilva-it/godlypaper-gallery
+    about: Wallpapers are submitted by PR to the gallery repository, not here.
